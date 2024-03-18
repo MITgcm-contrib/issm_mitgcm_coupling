@@ -14,6 +14,7 @@
 # and trunk-jpl location
 export ISSM_DIR=~/issm/trunk-jpl
 source $ISSM_DIR/etc/environment.sh
+export LIBRARY_PATH="/opt/homebrew/Cellar/gcc/13.2.0/lib/gcc/current"
 
 # Install Xcode Command Line Tools
   xcode-select --install
@@ -31,7 +32,7 @@ source $ISSM_DIR/etc/environment.sh
   install.sh
   source $ISSM_DIR/etc/environment.sh
   cd $ISSM_DIR/externalpackages/petsc
-  install-3.17-mac-silicon.sh
+  install-3.20-mac.sh
   source $ISSM_DIR/etc/environment.sh
   cd $ISSM_DIR/externalpackages/triangle
   install-mac.sh
@@ -41,39 +42,29 @@ source $ISSM_DIR/etc/environment.sh
   autoreconf -ivf
 
 # Use the following ISSM configure.sh file:
-export FFLAGS=" -arch arm64"
-export CFLAGS=" -arch arm64"
-export LDFLAGS=" -arch arm64"
-export CXXFLAGS=" -arch arm64"
 ./configure \
-   --with-fortran-lib="-L/usr/local/gfortran/lib -lgfortran" \
-   --without-Love --without-kml --without-Sealevelchange \
-   --prefix=$ISSM_DIR \
-   --without-wrappers \
-   --enable-debugging \
-   --enable-development \
-   --with-mpi-include="$ISSM_DIR/externalpackages/petsc/install/" \
-   --with-mpi-libflags="-L$ISSM_DIR/externalpackages/petsc/install/ -lmpich" \
-   --with-petsc-dir="$ISSM_DIR/externalpackages/petsc/install" \
-   --with-metis-dir="$ISSM_DIR/externalpackages/petsc/install" \
-   --with-scalapack-dir="$ISSM_DIR/externalpackages/petsc/install/" \
-   --with-mumps-dir="$ISSM_DIR/externalpackages/petsc/install/" \
-   --with-ocean="yes" \
-   --with-numthreads=4
-   exit 1
+  --with-fortran-lib="-L/opt/homebrew/Cellar/gcc/13.2.0/lib/gcc/current -lgfortran" \
+  --without-Love --without-kml --without-Sealevelchange \
+  --prefix=${ISSM_DIR} \
+  --enable-debugging \
+  --enable-development \
+  --with-numthreads=4 \
+  --with-matlab-dir="/Applications/MATLAB_R2023b.app" \
+  --with-mpi-include="${ISSM_DIR}/externalpackages/petsc/install/include" \
+  --with-mpi-libflags="-L$ISSM_DIR/externalpackages/petsc/install/ -lmpich" \
+  --with-metis-dir="${ISSM_DIR}/externalpackages/petsc/install" \
+  --with-parmetis-dir="${ISSM_DIR}/externalpackages/petsc/install" \
+  --with-blas-lapack-dir="${ISSM_DIR}/externalpackages/petsc/install" \
+  --with-scalapack-dir="${ISSM_DIR}/externalpackages/petsc/install" \
+  --with-mumps-dir="${ISSM_DIR}/externalpackages/petsc/install" \
+  --with-petsc-dir="${ISSM_DIR}/externalpackages/petsc/install" \
+  --with-triangle-dir="${ISSM_DIR}/externalpackages/triangle/install" \
+  --with-ocean="yes"
 
 # Compile/link ISSM
   cd $ISSM_DIR
   ./configure.sh
   make -j install
-
-# Once ISSM is compiled (natively) successfully, you need to download ISSM's
-# binaries from https://issm.jpl.nasa.gov/download/binaries/.
-# Copy the lib directory to $ISSM_DIR/lib2 and add lib2 to your MATLAB path.
-
-# ISSM expects GFortran libraries in /usr/local/lib
-  cd /usr/local/lib
-  sudo ln -sf /usr/local/gfortran/lib/* .
 
 # Test that ISSM is installed properly:
   cd $ISSM_DIR/test/NightlyRun
