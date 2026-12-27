@@ -52,7 +52,7 @@ source $ISSM_DIR/etc/environment.sh
 
 # Coupled ISSM-MITgcm tests. They download and build MITgcm; each one first deletes
 # $ISSM_DIR/test/MITgcm/install, $ISSM_DIR/test/MITgcm/build/*, and Models.
-# The MPI tests need the December 2026 fixes to these tests.
+# The MPI tests need ISSM of December 27, 2026 or later.
 #   4001  exchange through files, monthly, moving grounding line
 #   4002  one day, hourly: first through files, then through MPI
 #   4003  through MPI, hourly, Dan Goldberg's ice shelf, starts from a steady ice shelf

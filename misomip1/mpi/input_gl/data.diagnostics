@@ -1,0 +1,7 @@
+ &DIAGNOSTICS_LIST
+ frequency(1) = 2629800.,
+ fields(1:4,1) = 'SHIfwFlx','SHI_mass','ETAN    ','SHIuStar',
+ fileName(1) = 'shi',
+ &
+ &DIAG_STATIS_PARMS
+ &

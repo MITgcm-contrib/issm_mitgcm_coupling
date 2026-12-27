@@ -1,0 +1,9 @@
+run*/
+build*/
+start_0000.mat
+MITgcm*/
+submitted/
+data/*
+!data/README.md
+matlab/ice/exec/
+*.log

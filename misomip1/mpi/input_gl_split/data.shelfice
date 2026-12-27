@@ -1,0 +1,18 @@
+ &SHELFICE_PARM01
+ SHELFICEconserve = .TRUE.,
+ SHELFICEboundaryLayer = .TRUE.,
+ SHELFICEuseGammaFrict = .TRUE.,
+ SHELFICEkappa = 0.,
+ shiCdrag = 0.0025,
+ SHELFICEtopoFile = 'icetopo.bin',
+ SHELFICEwriteState = .TRUE.,
+ SHELFICEMassStepping = .TRUE.,
+ SHELFICEmassFile = 'mass.bin',
+ SHELFICE_massmin_truedens = .TRUE.,
+ SHELFICE_conserve_ssh = .TRUE.,
+ SHELFICEdepthMinMelt = 10.,
+ SHI_withBL_realFWflux = .TRUE.,
+ SHELFICEremeshFrequency = 600.0,
+ SHELFICEsplitThreshold = 1.12,
+ SHELFICEmergeThreshold = 0.10,
+ &

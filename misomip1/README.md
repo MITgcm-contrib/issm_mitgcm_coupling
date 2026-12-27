@@ -3,7 +3,7 @@
 The same ice and ocean models, coupled in two ways, on the first part of the MISOMIP1 warm-forcing experiment
 (IceOcean1r, COM configuration). Both versions exchange once a month and have been run for 15 years.
 
-The scripts, code changes and input files are not in this folder yet; this file describes the experiments.
+To repeat the runs, see [How to reproduce](#how-to-reproduce).
 
 ## Common set-up
 | | |
@@ -64,6 +64,67 @@ and about 6 % less in the last year, which is not explained yet. The run with bo
 year 5, so it is not a full repeat of the 15 years.
 
 Exchanging more often than once a month has not been tested yet in this experiment.
+
+## How to reproduce
+You need ISSM with ocean coupling ([notes for a Mac](../docs/issm_on_mac_silicon.txt)), MATLAB, gfortran, and about 10 GB
+of disk. Everything below was run on an Apple-silicon Mac with 8 processes. Elsewhere, set `OPTFILE` to the full path of a
+MITgcm build-options file for your machine. If `matlab` is not on your path, set `MATLAB` to its full path.
+
+**1. Get the scripts and MITgcm**
+```
+git clone https://github.com/MITgcm-contrib/issm_mitgcm_coupling
+cd issm_mitgcm_coupling/misomip1
+./get_mitgcm.sh
+export ISSM_DIR=/path/to/ISSM
+source $ISSM_DIR/etc/environment.sh
+```
+
+**2. Get the three input files** (4 MB) from the folder `misomip1_data` in <https://nasa-ext.box.com/s/t2pfg6klwl5z68yjsclsxnns4l6smo0n> and put them in `data/`. Check them with
+`(cd data; shasum -a 256 -c SHA256SUMS)`.
+
+**3. Coupling through MATLAB** (about 2.5 minutes per month, 8 hours for 15 years)
+```
+matlab/build.sh
+matlab -batch "addpath('$ISSM_DIR/bin','$ISSM_DIR/lib','matlab'); couple(180,'run1r')" > matlab/run1r.log
+```
+Run the same command again to continue after an interruption. Results are in `matlab/run1r/out/`.
+
+**4. Coupling through MPI** (about 4 minutes per month, 11 hours for 15 years)
+```
+cd mpi
+./build.sh build3_cpl "../code_cpl ../code_gl ../code_ocean"
+python3 check_commons.py build3_cpl
+matlab -batch "addpath('$ISSM_DIR/bin','$ISSM_DIR/lib'); make_start0"
+./run_gl.sh 0 180 run_15yr 840
+cd ..
+```
+`check_commons.py` must report 0 inconsistent blocks. The arguments of `run_gl.sh` are the starting month, the number of
+months, a new folder name, and a time limit in minutes. This step does not need step 3.
+
+**5. MPI with earlier layer splitting, from year 5** (needs the first 60 months of step 3)
+```
+cd mpi
+./build.sh build4_cpl "../code_cpl ../code_split ../code_gl ../code_ocean"
+INPUTGL=input_gl_split CPLBUILD=build4_cpl ./run_gl.sh 60 119 run_split60 720
+cd ..
+```
+
+**6. Check.** `reference_melt.csv` has the monthly melt of our three runs. In MATLAB, from `misomip1/`:
+`check_run('matlab/run1r',2)`, `check_run('mpi/run_15yr',3)` or `check_run('mpi/run_split60',4,60)`.
+Try one or two months before starting a long run.
+
+On December 27, 2026, steps 1-4 and 6 were followed from an empty folder for two months each. Step 5 was only compiled that
+way; the full run was made in the original folder.
+
+## Files
+- `matlab/couple.m`: monthly coupling through MATLAB. `matlab/reference_runme.m` is the script of the submitted run.
+- `mpi/couple_mpi_gl.m`: sets up and starts the MPI run. `mpi/solveiceocean.m` replaces the ISSM function of the same
+  name, which does not work in the ISSM version used here (December 25, 2026).
+- `mpi/code_cpl/`: exchange with ISSM (`cpl_issm.F`).
+- `mpi/code_gl/`: missing includes of `SHELFICE_OPTIONS.h` or `PACKAGES_CONFIG.h` in Dan Goldberg's branch, which gave
+  shared memory blocks of different sizes; an index in `integrate_for_w.F`; macro spacing.
+- `mpi/code_ocean/`: MISOMIP1 melt formula, and layer splitting and merging based on the ocean's own rounded ice base.
+- `mpi/code_split/`: also splits a top cell that is at the same time a partial bottom cell.
 
 ## Credits
 - Dimitris Menemenlis and Eric Larour wrote the original MATLAB coupling.
