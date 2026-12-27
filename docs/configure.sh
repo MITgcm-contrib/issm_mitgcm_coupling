@@ -1,18 +1,15 @@
 ./configure \
-  --with-fortran-lib="-L/opt/homebrew/Cellar/gcc/13.2.0/lib/gcc/current -lgfortran" \
-  --without-Love --without-kml --without-Sealevelchange \
-  --prefix=${ISSM_DIR} \
-  --enable-debugging \
-  --enable-development \
-  --with-numthreads=4 \
-  --with-matlab-dir="/Applications/MATLAB_R2023b.app" \
-  --with-mpi-include="${ISSM_DIR}/externalpackages/petsc/install/include" \
-  --with-mpi-libflags="-L$ISSM_DIR/externalpackages/petsc/install/ -lmpich" \
-  --with-metis-dir="${ISSM_DIR}/externalpackages/petsc/install" \
-  --with-parmetis-dir="${ISSM_DIR}/externalpackages/petsc/install" \
-  --with-blas-lapack-dir="${ISSM_DIR}/externalpackages/petsc/install" \
-  --with-scalapack-dir="${ISSM_DIR}/externalpackages/petsc/install" \
-  --with-mumps-dir="${ISSM_DIR}/externalpackages/petsc/install" \
-  --with-petsc-dir="${ISSM_DIR}/externalpackages/petsc/install" \
-  --with-triangle-dir="${ISSM_DIR}/externalpackages/triangle/install" \
-  --with-ocean="yes"
+	--prefix=${ISSM_DIR} \
+	--with-numthreads=2 \
+	--with-matlab-dir="/Applications/MATLAB_R2025a.app" \
+	--with-fortran-lib="-L/opt/homebrew/opt/gcc/lib/gcc/current -lgfortran" \
+	--with-mpi-include="${ISSM_DIR}/externalpackages/petsc/install/include" \
+	--with-mpi-libflags="-L${ISSM_DIR}/externalpackages/petsc/install/lib -lmpi -lmpicxx -lmpifort" \
+	--with-metis-dir="${ISSM_DIR}/externalpackages/petsc/install" \
+	--with-parmetis-dir="${ISSM_DIR}/externalpackages/petsc/install" \
+	--with-blas-lapack-dir="${ISSM_DIR}/externalpackages/petsc/install" \
+	--with-scalapack-dir="${ISSM_DIR}/externalpackages/petsc/install" \
+	--with-mumps-dir="${ISSM_DIR}/externalpackages/petsc/install" \
+	--with-petsc-dir="${ISSM_DIR}/externalpackages/petsc/install" \
+	--with-triangle-dir="${ISSM_DIR}/externalpackages/triangle/install" \
+	--with-ocean="yes"

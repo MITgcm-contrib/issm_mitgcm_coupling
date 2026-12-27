@@ -1,3 +1,11 @@
+### Status (December 2026)
+This experiment is from 2023 and is kept as it was. Do not use its MPI part (step 6) as it is:
+- `code/cpl_issm.F` treats any ice mass above 9998 kg/m2 as "no ice", which removes ice thicker than about 11 m;
+- it puts the new ice mass into MITgcm in one jump, and returns the melt of the last time step instead of the average;
+- ISSM's `solveiceocean` no longer runs with current ISSM.
+
+The current rules are in `docs/coupling_rules.txt`.
+
 ### To get a copy of this repo
   git clone git@github.com:MITgcm-contrib/issm_mitgcm_coupling
   cd issm_mitgcm_coupling
@@ -5,9 +13,9 @@
   export EXPDIR=$BASEDIR/coupled_experiment
 
 ### To get and/or build ISSM
-# Follow instructions in https://issm.jpl.nasa.gov/download
+# Follow instructions in https://github.com/ISSMteam/ISSM
 # Instructions for installing on mac silicon are in
-# $BASEDIR/issm_mitgcm_coupling/doc/issm_on_mac_silicon.txt
+# $BASEDIR/docs/issm_on_mac_silicon.txt
 
 ### To build MITgcm
 # To make the experiment interesting, we clone Dan's github repo,

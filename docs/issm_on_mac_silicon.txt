@@ -1,65 +1,44 @@
 # Install ISSM on Mac silicon
 # https://issm.ess.uci.edu/forum/d/328-external-package-installation-on-apple-m1-chip
 
-# Instructions below were used to install/run ISSM + MITgcm experiments on an
-# MacBook Pro with an Apple M1 Max chip under macOS Ventura 13.2.1
+# Updated December 2026. This is the set-up used for the MISOMIP1 runs:
+# ISSM of December 25, 2026, macOS 27, MATLAB R2025a, PETSc 3.22.3,
+# and gfortran from Homebrew. PETSc was built in June 2025.
 
-# Download ISSM https://issm.jpl.nasa.gov/download/
-# Note that command below if sore trunk-jpl development branch,
-# which requires an s383 account administered by help@s383.jpl.nasa.gov,
-# George.Q.Wang@jpl.nasa.gov, and Danny.Luong@jpl.nasa.gov
-  svn --username dmenemen co https://issm.ess.uci.edu/svn/issm/issm/trunk-jpl
+# Download ISSM
+  git clone https://github.com/ISSMteam/ISSM ~/issm/ISSM
 
-# Add to ~/.zshrc or equivalent commmands for other shells
-# and trunk-jpl location
-export ISSM_DIR=~/issm/trunk-jpl
+# Add to ~/.zshrc or equivalent commands for other shells
+export ISSM_DIR=~/issm/ISSM
 source $ISSM_DIR/etc/environment.sh
-export LIBRARY_PATH="/opt/homebrew/Cellar/gcc/13.2.0/lib/gcc/current"
 
 # Install Xcode Command Line Tools
   xcode-select --install
 
-# Install GFortran, for example, from
-# https://github.com/fxcoudert/gfortran-for-macOS/releases
+# Install gfortran
+  brew install gcc
 
-# Install the following external packages: autotools, cmake, and PETSc
-# (install-3.17-mac-silicon.sh) (do NOT use Homebrew or Macports)
+# Install the following external packages (do NOT use Homebrew or Macports for these)
   source $ISSM_DIR/etc/environment.sh
   cd $ISSM_DIR/externalpackages/autotools
-  install-mac.sh
+  ./install-mac.sh
   source $ISSM_DIR/etc/environment.sh
   cd $ISSM_DIR/externalpackages/cmake
-  install.sh
+  ./install.sh
   source $ISSM_DIR/etc/environment.sh
   cd $ISSM_DIR/externalpackages/petsc
-  install-3.20-mac.sh
+  ./install-3.22-mac.sh
   source $ISSM_DIR/etc/environment.sh
   cd $ISSM_DIR/externalpackages/triangle
-  install-mac.sh
+  ./install-mac.sh
+  source $ISSM_DIR/etc/environment.sh
 
 # ISSM compilation:
   cd $ISSM_DIR
   autoreconf -ivf
 
-# Use the following ISSM configure.sh file:
-./configure \
-  --with-fortran-lib="-L/opt/homebrew/Cellar/gcc/13.2.0/lib/gcc/current -lgfortran" \
-  --without-Love --without-kml --without-Sealevelchange \
-  --prefix=${ISSM_DIR} \
-  --enable-debugging \
-  --enable-development \
-  --with-numthreads=4 \
-  --with-matlab-dir="/Applications/MATLAB_R2023b.app" \
-  --with-mpi-include="${ISSM_DIR}/externalpackages/petsc/install/include" \
-  --with-mpi-libflags="-L$ISSM_DIR/externalpackages/petsc/install/ -lmpich" \
-  --with-metis-dir="${ISSM_DIR}/externalpackages/petsc/install" \
-  --with-parmetis-dir="${ISSM_DIR}/externalpackages/petsc/install" \
-  --with-blas-lapack-dir="${ISSM_DIR}/externalpackages/petsc/install" \
-  --with-scalapack-dir="${ISSM_DIR}/externalpackages/petsc/install" \
-  --with-mumps-dir="${ISSM_DIR}/externalpackages/petsc/install" \
-  --with-petsc-dir="${ISSM_DIR}/externalpackages/petsc/install" \
-  --with-triangle-dir="${ISSM_DIR}/externalpackages/triangle/install" \
-  --with-ocean="yes"
+# Copy configure.sh from this folder to $ISSM_DIR and set your MATLAB version in it.
+# --with-ocean="yes" turns on the coupling.
 
 # Compile/link ISSM
   cd $ISSM_DIR
@@ -71,12 +50,12 @@ export LIBRARY_PATH="/opt/homebrew/Cellar/gcc/13.2.0/lib/gcc/current"
   matlab
   runme('id',101)
 
-# Coupled ISSM-MITgcm code test #1
+# Coupled ISSM-MITgcm tests. They download and build MITgcm; each one first deletes
+# $ISSM_DIR/test/MITgcm/install, $ISSM_DIR/test/MITgcm/build/*, and Models.
+# The MPI tests need the December 2026 fixes to these tests.
+#   4001  exchange through files, monthly, moving grounding line
+#   4002  one day, hourly: first through files, then through MPI
+#   4003  through MPI, hourly, Dan Goldberg's ice shelf, starts from a steady ice shelf
+#   4004  as 4003, but exchanges every MITgcm time step and has no steady start
+#   4005  through files, monthly, MITgcm layers split and merge as the ice changes
   runme('id',4001,'benchmark','all')
-
-# Coupled ISSM-MITgcm that includes mpi coupling (solveiceocean)
-# using the old square configuration
-  runme('id',4002,'benchmark','all')
-
-# Coupled ISSM-MITgcm code test set-up with Dan's configuration
-  test4003

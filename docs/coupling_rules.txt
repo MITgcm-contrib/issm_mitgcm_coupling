@@ -1,4 +1,28 @@
 Rules for coupling ISSM and MITgcm:
+(written June 2023; checked against the code and updated December 2026)
+
+These rules describe the coupling through MPI. The MISOMIP1 runs coupled through
+MATLAB use a simpler method; see ../misomip1/README.md
+
+>>>> WHERE THE RULES ARE IN THE CODE
+
+ISSM (https://github.com/ISSMteam/ISSM):
+  src/c/cores/transient_core.cpp                            order of the steps
+  src/c/modules/OceanExchangeDatax/OceanExchangeDatax.cpp   messages
+MITgcm:
+  cpl_issm.F, called every time step, before SHELFICE_THERMODYNAMICS
+
+>>>> THINGS TO WATCH
+
+- ISSM exchanges at every ISSM time step, so md.timestepping.time_step must be
+  equal to md.timestepping.coupling_time.
+- CouplingTime must be a multiple of the MITgcm time step (deltaT).
+- The last exchange happens at the start of a MITgcm time step, so MITgcm needs
+  one extra step: nTimeSteps = N * CouplingTime / deltaT + 1
+- Set the ISSM final time slightly early (for example by 1e-9 to 1e-12 years).
+  Otherwise rounding can add an ISSM time step, and ISSM waits forever for MITgcm.
+- ISSM computes the ice velocity once per interval, before step 1. Steps 1 and 5
+  both use it. The grounding line moves only in step 5.
 
 >>>> LEGEND FOR coupling_rules.jpg
 
@@ -9,9 +33,11 @@ Initialization:
 1. Run ISSM no melt
    Results in H1d, new thickness from
    H1d = H0 + Dt (dH/dt) (dynamic part only)
-2. Pass M1D = Ii->m(H1d) to MITgcm
+   ISSM then goes back to the thickness it started from.
+2. Pass M1d = Ii->m(H1d) to MITgcm
    Compute dynamic ice mass change only on MITgcm side, i.e.,
-   not including melt rate: Phi = (M1d - M0) / Dt
+   not including melt rate: Phi = (M1d - M0) / Dt,
+   where M0 is the ice mass that MITgcm has at that moment.
    Note that by computing on the MITgcm side, this will include a
    correction for any possible deviation between ISSM and MITgcm thickness.
 
@@ -24,11 +50,13 @@ All Steps:
 1. Run ISSM no melt
    Results in H1d, new thickness from
    H1d = H0 + Dt (dH/dt) (dynamic part only)
-2. Pass M1D = Ii->m(H1d) to MITgcm
+   ISSM then goes back to the thickness it started from.
+2. Pass M1d = Ii->m(H1d) to MITgcm
 
 Termination:
 3. Compute dynamic ice mass change only on MITgcm side, i.e.,
-   not including melt rate: Phi = (M1d - M0) / Dt
+   not including melt rate: Phi = (M1d - M0) / Dt,
+   where M0 is the ice mass that MITgcm has at that moment.
    Note that by computing on the MITgcm side, this will include a
    correction for any possible deviation between ISSM and MITgcm thickness.
    Run MITgcm with this dynamic thinning + correction.
@@ -48,18 +76,31 @@ Nx                     1           Integer 10001003
 Ny                     1           Integer 10001004
 xC                     Nx*Ny       Real*8  10001005
 yC                     Nx*Ny       Real*8  10001006
-OceanMelt              Nx*Ny       Real*8  10001007
-    melt_mesh[i]=-melt_mesh[i]/rho_ice; heat flux provided by ocean is in kg/m^2/s
+OceanMelt  (kg/m^2/s)  Nx*Ny       Real*8  10001007
+    MITgcm shelficeFreshWaterFlux averaged over CouplingTime, negative for melting.
+    ISSM converts it to m/s of ice: melt_mesh[i]=-melt_mesh[i]/rho_ice
 IceMass    (kg/m^2)    Nx*Ny       Real*8  10001008
+    mass of the ice column, not the height of the ice base.
+    Exactly 9999 means no ice. Real ice can be heavier than that (more than about
+    11 m), so test for that exact value and never for "greater than".
 
 >>>> OceanMelt and IceMass are on MITgcm grid (xC, yC).
 >>>> ISSM takes care of interpolation from and to MITgcm grid.
+>>>> xC, yC are longitude, latitude if md.transient.isoceancoupling = 2,
+>>>> and x, y in m if md.transient.isoceancoupling = 1.
 
 >>>> COMPUTED ON MITgcm side:
 
 DIceMassDt (kg/m^2/s)  Nx*Ny
     dynamic ice mass change only, i.e., not including melt rate,
-    + correction term to keep MITgcm IceMass in sync with ISSM
+    + correction term to keep MITgcm IceMass in sync with ISSM:
+    DIceMassDt = (IceMass from ISSM - current MITgcm ice mass) / CouplingTime
+    (shelfIceMassDynTendency in MITgcm). MITgcm applies it at every time step,
+    together with its own melt, so the ice mass never jumps.
+
+    MITgcm rounds the ice to its vertical grid at the start, so its initial mass
+    differs from ISSM's. By these rules the difference is removed during the first
+    interval. The MISOMIP1 runs keep that initial difference constant instead.
 
 >>>> INITIALIZATION FROM SCRATCH
 
@@ -72,11 +113,11 @@ Initialization:
   I0b. MITgcm sends grid size (NX and NY)
   I0c. MITgcm sends grid coordinates of center of cells
        (longitude -180 <= XC < 180 and latitude YC)
-  I0d. ISSM sends IceMass to MITgcm
+  I0d. ISSM sends IceMass to MITgcm (used only to compare the initial masses)
   I1.  ISSM integrates with zero OceanMelt from
        IceModelTime = 0 to CouplingTime
   I2a. ISSM sends (dynamic) IceMass to MITgcm
-  I2b. MITgcm computes DIceMassDT (dynamic ice mass change + correction)
+  I2b. MITgcm computes DIceMassDt (dynamic ice mass change + correction)
 
 First Recurrent Coupling Exchange:
 
@@ -85,15 +126,15 @@ First Recurrent Coupling Exchange:
 
   C3a. MITgcm integrates from
        OceanModelTime = 0 to CouplingTime
-  C3b. ISSM sends ice model time IceTimeTag
-  C3c. MITgcm sends ocean model time OceanTimeTag
+  C3b. ISSM sends ice model time IceModelTime
+  C3c. MITgcm sends ocean model time OceanModelTime
   C4.  MITgcm sends OceanMelt to ISSM
   C5.  ISSM integrates with OceanMelt from
-       IceModelTime = 0 to 1 CouplingTime
+       IceModelTime = 0 to CouplingTime
   C1.  ISSM integrates with zero OceanMelt from
-       IceModelTime = 1 to 2 CouplingTime
+       IceModelTime = 1 to 2 * CouplingTime
   C2a. ISSM sends (dynamic) IceMass to MITgcm
-  C2b. MITgcm computes DIceMassDT (dynamic ice mass change + correction)
+  C2b. MITgcm computes DIceMassDt (dynamic ice mass change + correction)
 
   IceModelTime   = CouplingTime
   OceanModelTime = CouplingTime
@@ -105,17 +146,17 @@ Coupling Exchange M:
   IceModelTime   = (M-1) * CouplingTime
   OceanModelTime = (M-1) * CouplingTime
 
-  C3a. ISSM sends ice model time IceTimeTag
-  C3b. MITgcm sends ocean model time OceanTimeTag
-  C3c. MITgcm integrates from
+  C3a. MITgcm integrates from
        OceanModelTime = (M-1) to M * CouplingTime
+  C3b. ISSM sends ice model time IceModelTime
+  C3c. MITgcm sends ocean model time OceanModelTime
   C4.  MITgcm sends OceanMelt to ISSM
   C5.  ISSM integrates with OceanMelt from
        IceModelTime = (M-1) to M * CouplingTime
   C1.  ISSM integrates with zero OceanMelt from
        IceModelTime = M to (M+1) * CouplingTime
   C2a. ISSM sends (dynamic) IceMass to MITgcm
-  C2b. MITgcm computes DIceMassDT (dynamic ice mass change + correction)
+  C2b. MITgcm computes DIceMassDt (dynamic ice mass change + correction)
 
   IceModelTime   = M * CouplingTime
   OceanModelTime = M * CouplingTime
@@ -127,10 +168,10 @@ Termination after N coupling exchanges:
   IceModelTime   = (N-1) * CouplingTime
   OceanModelTime = (N-1) * CouplingTime
 
-  C3a. ISSM sends ice model time IceTimeTag
-  C3b. MITgcm sends ocean model time OceanTimeTag
-  C3c. MITgcm integrates from
+  C3a. MITgcm integrates from
        OceanModelTime = (N-1) to N * CouplingTime
+  C3b. ISSM sends ice model time IceModelTime
+  C3c. MITgcm sends ocean model time OceanModelTime
   C4.  MITgcm sends OceanMelt to ISSM
   C5.  ISSM integrates with OceanMelt from
        IceModelTime = (N-1) to N * CouplingTime
@@ -142,7 +183,7 @@ Termination after N coupling exchanges:
   T2. MITgcm saves state to restart files
 
 
->>>> RESTART FROM SAVED STATE
+>>>> RESTART FROM SAVED STATE (plan; not yet tested with the MPI coupling)
 
 Initialization:
 
@@ -157,24 +198,24 @@ Initialization:
   I0c. MITgcm sends grid coordinates of center of cells
        (longitude -180 <= XC < 180 and latitude YC)
   I2a. ISSM sends (dynamic) IceMass to MITgcm
-  I2b. MITgcm computes DIceMassDT (dynamic ice mass change + correction)
+  I2b. MITgcm computes DIceMassDt (dynamic ice mass change + correction)
 
 First Recurrent Coupling Exchange:
 
   IceModelTime   = N * CouplingTime
   OceanModelTime = N * CouplingTime
 
-  C3a. ISSM sends ice model time IceTimeTag
-  C3b. MITgcm sends ocean model time OceanTimeTag
-  C3c. MITgcm integrates from
+  C3a. MITgcm integrates from
        OceanModelTime = N to (N+1) * CouplingTime
+  C3b. ISSM sends ice model time IceModelTime
+  C3c. MITgcm sends ocean model time OceanModelTime
   C4.  MITgcm sends OceanMelt to ISSM
   C5.  ISSM integrates with OceanMelt from
        IceModelTime = N to (N+1) * CouplingTime
   C1.  ISSM integrates with zero OceanMelt from
        IceModelTime = (N+1) to (N+2) * CouplingTime
   C2a. ISSM sends (dynamic) IceMass to MITgcm
-  C2b. MITgcm computes DIceMassDT (dynamic ice mass change + correction)
+  C2b. MITgcm computes DIceMassDt (dynamic ice mass change + correction)
 
   IceModelTime   = (N+1) * CouplingTime
   OceanModelTime = (N+1) * CouplingTime
